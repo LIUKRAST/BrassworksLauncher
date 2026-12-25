@@ -1219,9 +1219,11 @@ impl Installer {
             dir.join("bin").joined(jvm_exec_name())
         };
 
+        let manifest_updated = !check_file(&manifest_file, meta_variant.manifest.size, meta_variant.manifest.sha1.as_deref())?;
+
         let manifest = {
             
-            if !check_file(&manifest_file, meta_variant.manifest.size, meta_variant.manifest.sha1.as_deref())? {
+            if manifest_updated {
                 download::single(meta_variant.manifest.url.clone(), manifest_file.clone())
                     .set_expected_size(meta_variant.manifest.size)
                     .set_expected_sha1(meta_variant.manifest.sha1.as_deref().copied())
@@ -1262,7 +1264,7 @@ impl Installer {
                     
                     let dl = &downloads.raw;
                     
-                    let check_dl_sha1 = dl.sha1.as_deref().filter(|_| self.strict_jvm_check);
+                    let check_dl_sha1 = dl.sha1.as_deref().filter(|_| self.strict_jvm_check || manifest_updated);
                     if !check_file(&file, dl.size, check_dl_sha1)? {
                         batch.push(dl.url.clone(), file)
                             .set_expected_size(dl.size)
