@@ -1147,6 +1147,7 @@ fn run_shell(command: &str) {
     let mut cmd = {
         let mut c = std::process::Command::new("sh");
         c.args(["-c", command]);
+        brassworks_core::launch::sanitize_host_env(&mut c);
         c
     };
     let _ = cmd.spawn().map(|mut child| child.wait());
@@ -1171,7 +1172,10 @@ fn open_in_file_manager(path: &std::path::Path) -> std::io::Result<()> {
     #[cfg(all(unix, not(target_os = "macos")))]
     let program = "xdg-open";
 
-    std::process::Command::new(program).arg(path).spawn().map(|_| ())
+    let mut command = std::process::Command::new(program);
+    command.arg(path);
+    brassworks_core::launch::sanitize_host_env(&mut command);
+    command.spawn().map(|_| ())
 }
 
 
@@ -1925,7 +1929,10 @@ fn open_with_default(path: &std::path::Path) -> std::io::Result<()> {
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        std::process::Command::new("xdg-open").arg(path).spawn().map(|_| ())
+        let mut command = std::process::Command::new("xdg-open");
+        command.arg(path);
+        brassworks_core::launch::sanitize_host_env(&mut command);
+        command.spawn().map(|_| ())
     }
 }
 

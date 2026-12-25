@@ -396,6 +396,7 @@ pub fn launch_instance(
             command.env_remove(&key);
         }
     }
+    sanitize_host_env(&mut command);
                             command.stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
     {
@@ -649,5 +650,36 @@ mod launch_tests {
             fabric_loader_version(&LoaderVersion::Exact("0.16.0".to_string())),
             fabric::LoaderVersion::Name("0.16.0".to_string())
         );
+    }
+}
+
+pub fn sanitize_host_env(command: &mut std::process::Command) {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let Some(appdir) = std::env::var_os("APPDIR").filter(|_| std::env::var_os("APPIMAGE").is_some()) else {
+        return;
+    };
+    let appdir = appdir.to_string_lossy().trim_end_matches('/').to_string();
+    let bundled = |entry: &str| entry.starts_with(&appdir) || entry.starts_with("/tmp/.mount_");
+    for key in [
+        "APPDIR", "APPIMAGE", "ARGV0", "OWD", "GDK_BACKEND", "GTK_THEME", "GTK_DATA_PREFIX",
+        "GTK_EXE_PREFIX", "GTK_PATH", "GTK_IM_MODULE_FILE", "GDK_PIXBUF_MODULE_FILE",
+        "GIO_EXTRA_MODULES", "GSETTINGS_SCHEMA_DIR", "GI_TYPELIB_PATH", "PYTHONHOME",
+        "PYTHONDONTWRITEBYTECODE",
+    ] {
+        command.env_remove(key);
+    }
+    for (key, value) in std::env::vars_os() {
+        let value = value.to_string_lossy();
+        if !value.contains(&appdir) && !value.contains("/tmp/.mount_") {
+            continue;
+        }
+        let kept: Vec<&str> = value.split(':').filter(|e| !e.is_empty() && !bundled(e)).collect();
+        if kept.is_empty() {
+            command.env_remove(&key);
+        } else {
+            command.env(&key, kept.join(":"));
+        }
     }
 }
